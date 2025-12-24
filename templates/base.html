@@ -1,0 +1,89 @@
+{% load static %}
+<!doctype html>
+<html class="no-js" lang="">
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}Web Scraper{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="{% static 'accounts/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/font-awesome.min.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/meanmenu/meanmenu.min.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/animate.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/normalize.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/notika-custom-icon.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/wave/waves.min.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/style.css' %}">
+    <link rel="stylesheet" href="{% static 'accounts/css/responsive.css' %}">
+    {% block extra_css %}{% endblock %}
+
+    <script src="{% static 'accounts/js/vendor/modernizr-2.8.3.min.js' %}"></script>
+</head>
+
+<body>
+
+<div class="header-top-area">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-4">
+                <div class="logo-area">
+                    <h2 style="color:white;margin-top:10px;">Web Scraper</h2>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="header-top-menu">
+                    <ul class="nav navbar-nav notika-top-nav">
+
+                        {% if request.user.is_authenticated %}
+                            <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+                            <li><a href="{% url 'pdf_index' %}">PDF Scraper</a></li>
+                            <li><a href="{% url 'website_crawl' %}">Website Scraper</a></li>
+                            <li><a href="{% url 'seo_search' %}">Search</a></li>
+                            <li><a href="{% url 'accounts:logout' %}">Logout</a></li>
+                        {% else %}
+                            <li><a href="{% url 'accounts:login' %}">Login</a></li>
+                            <li><a href="{% url 'accounts:register' %}">Register</a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<div class="container" style="margin-top:40px;">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</div>
+
+
+<div class="footer-copyright-area">
+    <div class="container">
+        <p style="color:white;text-align:center;">© Offline Web Scraper</p>
+    </div>
+</div>
+
+
+<!-- JS MUST ALSO USE accounts/... -->
+<script src="{% static 'accounts/js/vendor/jquery-1.12.4.min.js' %}"></script>
+<script src="{% static 'accounts/js/bootstrap.min.js' %}"></script>
+<script src="{% static 'accounts/js/wow.min.js' %}"></script>
+<script src="{% static 'accounts/js/meanmenu/jquery.meanmenu.js' %}"></script>
+<script src="{% static 'accounts/js/scrollbar/jquery.mCustomScrollbar.concat.min.js' %}"></script>
+<script src="{% static 'accounts/js/wave/waves.min.js' %}"></script>
+<script src="{% static 'accounts/js/plugins.js' %}"></script>
+<script src="{% static 'accounts/js/main.js' %}"></script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

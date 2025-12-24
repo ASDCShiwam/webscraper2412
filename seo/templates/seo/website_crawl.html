@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<h2>Scrape Website</h2>
+
+<form method="post" action="{% url 'website_start' %}" class="card" style="padding:12px; max-width:720px;">
+  {% csrf_token %}
+
+  <div style="display:flex; flex-direction:column; gap:10px;">
+    <div>
+      <label><b>Website URL</b></label><br>
+      {{ form.url }}
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <div>
+        <label><b>Maximum pages</b></label><br>
+        {{ form.max_pages }}
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px; margin-top:22px;">
+        {{ form.same_domain_only }}
+        <label for="{{ form.same_domain_only.id_for_label }}">Same domain only</label>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button type="submit" class="btn">Start Crawl</button>
+      <span id="uiState" style="color:#555;"></span>
+    </div>
+  </div>
+</form>
+
+<div style="margin-top:16px; max-width:720px;">
+  <h3>Status</h3>
+  <div id="statusBox" style="padding:12px; border:1px solid #ddd; border-radius:8px; background:#fff;">
+    <div><b>State:</b> <span id="st_state">Idle</span></div>
+    <div><b>Website:</b> <span id="st_site">-</span></div>
+    <div><b>Pages indexed:</b> <span id="st_indexed">0</span></div>
+    <div><b>Pages failed:</b> <span id="st_failed">0</span></div>
+    <div><b>Message:</b> <span id="st_msg">Waiting…</span></div>
+    <div><b>Last updated:</b> <span id="st_time">-</span></div>
+  </div>
+
+  <h3 style="margin-top:14px;">Live log</h3>
+  <div id="logBox" style="padding:12px; border:1px solid #ddd; border-radius:8px; background:#fff; max-height:260px; overflow:auto;">
+    <ul id="logList" style="margin:0; padding-left:18px;"></ul>
+  </div>
+</div>
+
+<script>
+(function () {
+  const statusUrl = "{% url 'website_status' %}";
+  const uiState = document.getElementById("uiState");
+
+  const st_state = document.getElementById("st_state");
+  const st_site = document.getElementById("st_site");
+  const st_indexed = document.getElementById("st_indexed");
+  const st_failed = document.getElementById("st_failed");
+  const st_msg = document.getElementById("st_msg");
+  const st_time = document.getElementById("st_time");
+
+  const logList = document.getElementById("logList");
+  const logBox = document.getElementById("logBox");
+
+  let lastLogCount = 0;
+
+  function renderStatus(s) {
+    if (!s) return;
+    st_state.textContent = s.state || "Idle";
+    st_site.textContent = s.website || "-";
+    st_indexed.textContent = s.pages_indexed ?? 0;
+    st_failed.textContent = s.pages_failed ?? 0;
+    st_msg.textContent = s.message || "";
+    st_time.textContent = s.last_updated || "-";
+
+    const state = (s.state || "").toLowerCase();
+    if (state === "running") uiState.textContent = "Crawling…";
+    else if (state === "completed") uiState.textContent = "Completed ✅";
+    else if (state === "error") uiState.textContent = "Error ❌";
+    else uiState.textContent = "";
+  }
+
+  function renderLogs(msgs) {
+    if (!Array.isArray(msgs)) return;
+
+    // Only re-render if new messages arrived
+    if (msgs.length === lastLogCount) return;
+    lastLogCount = msgs.length;
+
+    logList.innerHTML = "";
+    for (const m of msgs) {
+      const li = document.createElement("li");
+      const ts = m.timestamp ? ("[" + m.timestamp + "] ") : "";
+      li.textContent = ts + (m.message || "");
+      logList.appendChild(li);
+    }
+
+    // auto scroll to bottom
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(statusUrl, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      renderStatus(data.current_status);
+      renderLogs(data.messages);
+    } catch (e) {
+      // ignore (server restarting etc.)
+    }
+  }
+
+  // Poll continuously
+  poll();
+  const intervalMs = 3000;   // ✅ 3 seconds
+  let timer = setInterval(poll, intervalMs);
+})();
+</script>
+
+{% endblock %}

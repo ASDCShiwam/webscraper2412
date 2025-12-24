@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search</h1>
+
+<form method="get" action="{% url 'seo_search' %}" class="form">
+  <label>Search query</label>
+  <input type="text" name="q" value="{{ q }}" placeholder="Search pages..." required>
+  <button type="submit">Search</button>
+</form>
+
+{% if q %}
+  <p class="muted">Results for <b>{{ q }}</b>: {{ results|length }}</p>
+{% endif %}
+
+<div id="results">
+  {% for r in results %}
+    <div class="result">
+      <a href="{{ r.url }}" target="_blank" rel="noopener" class="result-title"
+         onclick="trackClick(event,'{{ r.url|escapejs }}')">{{ r.title }}</a>
+      <div class="muted">{{ r.url }}</div>
+      {% if r.h1 %}<div><b>H1:</b> {{ r.h1 }}</div>{% endif %}
+      {% if r.meta_description %}<div><b>Meta:</b> {{ r.meta_description }}</div>{% endif %}
+      <div class="snippet">{{ r.snippet|safe }}</div>
+      <div class="badges">
+        <span>score: {{ r.score|floatformat:2 }}</span>
+        <!-- <span>ranking: {% if r.ranking_score %}{{ r.ranking_score|floatformat:2 }}{% else %}-{% endif %}</span> -->
+         <span>ranking: {{ r.ranking_score|default_if_none:"-"|floatformat:2 }}</span>
+
+        <span>len: {{ r.content_length|default:0 }}</span>
+        <span>crawled: {{ r.crawled_at|default:"-" }}</span>
+      </div>
+    </div>
+  {% empty %}
+    {% if q %}<p>No results.</p>{% endif %}
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function getCookie(name){
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) return parts.pop().split(';').shift();
+}
+
+async function trackClick(e, url){
+  e.preventDefault();
+  try{
+    await fetch("{% url 'seo_track_click' %}", {
+      method: "POST",
+      headers: {
+        "Content-Type":"application/json",
+        "X-CSRFToken": getCookie("csrftoken")
+      },
+      body: JSON.stringify({url: url})
+    });
+  }catch(err){}
+  window.open(url, "_blank");
+}
+</script>
+{% endblock %}
+

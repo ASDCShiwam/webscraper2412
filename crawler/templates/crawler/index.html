@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}PDF Scraper - Crawl{% endblock %}
+
+{% block content %}
+<h2>Start PDF Crawl</h2>
+
+<form action="{% url 'start_scraping' %}" method="POST">
+  {% csrf_token %}
+
+  <p>
+    <label for="url">Website URL *</label><br>
+    <input type="url" id="url" name="url" placeholder="https://example.com" required>
+  </p>
+
+  <p>
+    <label for="max_pages">Maximum pages (optional)</label><br>
+    <input type="number" id="max_pages" name="max_pages" min="1" placeholder="e.g. 100">
+  </p>
+
+  <p>
+    <label for="max_pdfs">Maximum PDFs (optional)</label><br>
+    <input type="number" id="max_pdfs" name="max_pdfs" min="1" placeholder="e.g. 50">
+  </p>
+
+  <button type="submit">Start Scraping</button>
+</form>
+
+{% if error %}
+  <p style="color:red;"><strong>Error:</strong> {{ error }}</p>
+{% endif %}
+
+<hr>
+
+{% if message %}
+  <h3>Latest Crawl Summary</h3>
+  <ul>
+    <li><strong>Website:</strong> <a href="{{ message.website_url }}" target="_blank" rel="noopener">{{ message.website_url }}</a></li>
+    <li><strong>Download folder:</strong> {{ message.download_directory }}</li>
+    <li><strong>Pages limit:</strong> {{ message.max_pages|default:"∞" }}</li>
+    <li><strong>PDF limit:</strong> {{ message.max_pdfs|default:"∞" }}</li>
+    <li><strong>PDFs discovered:</strong> {{ message.downloaded }}</li>
+    <li><strong>Pages crawled:</strong> {{ message.pages_crawled }}</li>
+  </ul>
+{% endif %}
+
+{% if documents %}
+  <h3>Downloaded PDFs ({{ documents|length }})</h3>
+  <table border="1" cellpadding="6" cellspacing="0">
+    <thead>
+      <tr>
+        <th>File name</th>
+        <th>Source page</th>
+        <th>Method</th>
+        <th>Size</th>
+        <th>Downloaded</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for document in documents %}
+      <tr>
+        <td>
+          <strong>{{ document.filename }}</strong><br>
+          <small>{{ document.path }}</small>
+        </td>
+        <td>
+          <a href="{{ document.source_page }}" target="_blank" rel="noopener">Visit</a>
+        </td>
+        <td>{{ document.method }}</td>
+        <td>
+          {% if document.size_kb %}
+            {{ document.size_kb }} KB
+          {% else %}
+            —
+          {% endif %}
+        </td>
+        <td>{{ document.downloaded_display|default:document.downloaded_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% elif message %}
+  <p>No PDFs saved yet.</p>
+{% endif %}
+
+{% endblock %}

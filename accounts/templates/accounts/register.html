@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+
+{% block content %}
+<div class="col-lg-6 col-md-6 col-sm-12 col-xs-12" style="margin:auto;">
+    <div class="form-element-list">
+        <h2>Register</h2>
+        <p>Create your account</p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label>Username</label>
+                {{ form.username }}
+            </div>
+
+            <div class="form-group">
+                <label>Email</label>
+                {{ form.email }}
+            </div>
+
+            <div class="form-group">
+                <label>Password</label>
+                {{ form.password1 }}
+            </div>
+
+            <div class="form-group">
+                <label>Confirm Password</label>
+                {{ form.password2 }}
+            </div>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {{ form.non_field_errors|striptags }}
+                </div>
+            {% endif %}
+
+            <button type="submit" class="btn btn-primary notika-btn-primary">Register</button>
+        </form>
+
+        <p style="margin-top:10px;">
+            Already have account?
+            <a href="{% url 'accounts:login' %}">Login</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
