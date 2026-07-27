@@ -1,0 +1,248 @@
+KT Document: Web Scraper & SEO Crawler
+======================================
+
+1. Project Overview
+- Django 5.2.x web application with two primary capabilities:
+  - PDF crawling and file download tracking.
+  - SEO crawling, content indexing, and search with click-based relevance.
+- Designed for on-premise/offline deployments (IIS + wfastcgi).
+- Emphasis on auditable metadata and filesystem-based PDF storage.
+
+2. Repository Layout (High-Level)
+- web_scraper/: Django project configuration (settings, URLs, WSGI).
+- accounts/: Authentication, session security, and dashboard.
+- crawler/: PDF crawler, crawl tracking, and live status updates.
+- seo/: SEO crawler, Elasticsearch indexing, and search UI/APIs.
+- templates/: Django templates (auth, crawler UI, SEO UI).
+- static/ + staticfiles/: Static assets and collected static output for IIS.
+- docs/: Documentation artifacts (KT doc, PostgreSQL setup).
+
+3. Technology Stack (High-Level)
+Application Layer
+- Backend Framework: Django 5.2.x (Python 3.11+).
+- Frontend Rendering: Django Templates (HTML/CSS/JS).
+- Async/Background Processing:
+  - PDF crawler executes synchronously within the request thread.
+  - SEO crawler executes in a background daemon thread via threading.
+
+Data Layer
+- Primary Database: PostgreSQL
+  - Source of truth for users, crawl runs, and PDF metadata.
+- Search Engine: Elasticsearch 9.x
+  - Used only for SEO indexing and search (not a system of record).
+
+Storage
+- Filesystem storage:
+  - downloaded_pdfs/ stores immutable PDF artifacts.
+  - logs/ stores auth and error logs.
+
+Deployment
+- Application Server: IIS using wfastcgi.
+- Environment Type: On-Prem / Offline infrastructure.
+
+4. System Architecture
+4.1 Architecture Overview
+User
+  ↓
+Django Web Application
+  ├── PostgreSQL (Users, Crawl Metadata, Audit Data)
+  ├── Local Filesystem (PDFs, Logs)
+  └── Elasticsearch (SEO Index & Search)
+
+4.2 Architectural Design Principles
+- Separation of Concerns
+  - PDF crawling and SEO crawling are independent Django apps.
+- Single Source of Truth
+  - PostgreSQL holds authoritative crawl execution metadata.
+- Search Optimization
+  - Elasticsearch is only an indexing and query engine.
+- Immutable Storage
+  - PDFs are stored as files and not rewritten after download.
+- Offline Compatibility
+  - No external SaaS dependencies at runtime.
+
+5. Application Modules
+5.1 Accounts / Authentication Module
+Purpose
+- Handles user authentication, session management, and access control.
+
+Key Capabilities
+- Secure user login/logout.
+- Session-based authentication.
+- CSRF protection for auth views.
+- Session fixation prevention (rotate session key on login).
+- Idle session timeout enforcement (default 30 minutes).
+
+Technical Explanation
+- Custom user model extends Django AbstractUser with a unique email.
+- SessionSecurityMiddleware rotates the session key after authentication.
+- SessionTimeoutMiddleware checks last_activity and logs out on inactivity.
+
+5.2 PDF Crawler Module
+Purpose
+- Crawl target sites, detect PDFs, download them, and persist metadata.
+
+Workflow Summary
+1. User submits a target URL and optional limits (max pages/PDFs).
+2. CrawlRun record is created in PostgreSQL.
+3. Pages are traversed on the same host.
+4. PDF links are detected using multiple strategies.
+5. PDFs are downloaded and stored on disk.
+6. Metadata is recorded in DownloadedDocument.
+7. Live status updates are cached and displayed in the UI.
+
+Detection & Download Strategy
+- Method 1: JavaScript onclick handlers (downloadWithWatermark/openPDF patterns).
+- Method 2: Watermark download endpoints (watermark/download.php?show=...).
+- Method 3: Direct .pdf links.
+
+Download Safeguards
+- SSL verification can be toggled with CRAWLER_VERIFY_SSL for internal sites.
+- PDF validation checks for %PDF- header and %%EOF trailer.
+- Filenames are sanitized and de-duplicated using URL hashes if needed.
+
+Metadata Stored Per Run
+- start_url, download_directory, max_pages/max_pdfs.
+- pages_crawled, pdfs_downloaded.
+- started_at, completed_at timestamps.
+
+Metadata Stored Per Document
+- pdf_url, source_page, filename, stored_path.
+- file_size_bytes, download_method, sha256 hash.
+- downloaded_at timestamp.
+
+Live Status & UI
+- Crawler emits status messages through a callback.
+- Status history and snapshot are cached in Django cache.
+- UI polls a JSON endpoint for live status updates.
+
+5.3 SEO Crawling & Search Module
+Purpose
+- Crawl HTML pages, extract SEO metadata, index into Elasticsearch, and enable search.
+
+Workflow Summary
+1. User submits a website URL for SEO crawling.
+2. WebsiteCrawlRun record is created.
+3. Pages are fetched and parsed.
+4. Text and metadata are extracted and cleaned.
+5. Documents are indexed into Elasticsearch.
+6. Search UI provides full-text queries.
+7. Clicks are tracked to update relevance score.
+
+SEO Parsing Details
+- Extracts title, meta description, keywords, H1/H2/H3, canonical URL.
+- Readability + heuristic filters remove scripts/styles/code-like content.
+- Content length and summary are stored for display and ranking.
+
+Elasticsearch Indexing
+- Index mappings created automatically if missing.
+- Uses a stable document ID (SHA-1 of URL) to avoid duplicates.
+- Documents include ranking fields: clicks_total, recent_clicks, ranking_score.
+
+Search & Ranking
+- Multi_match search across title, H1, meta description, and content.
+- Ranking score combines click totals and decay over time.
+- Click tracking writes to a separate click-events index.
+
+6. Database Design
+6.1 Database Overview
+- Engine: PostgreSQL.
+- Purpose: persistent, auditable storage of users and crawl metadata.
+
+6.2 Core Tables
+- accounts.User: Custom user model with unique email.
+- crawler.CrawlRun: PDF crawl execution metadata.
+- crawler.DownloadedDocument: PDF file metadata per crawl run.
+- seo.WebsiteCrawlRun: SEO crawl execution tracking.
+
+6.3 Data Flow
+- User action → CrawlRun/WebsiteCrawlRun creation → Crawl execution →
+  metadata persistence → UI reporting.
+
+7. Configuration & Environment Management
+Configuration Strategy
+- Settings are driven by environment variables with optional .env support.
+
+Key Configuration Areas
+- Django security: DEBUG, ALLOWED_HOSTS, session/CSRF cookies.
+- PostgreSQL: DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT.
+- Elasticsearch: ELASTICSEARCH_URL, ELASTICSEARCH_USER/PASSWORD,
+  ELASTICSEARCH_VERIFY_CERTS.
+- Filesystem paths: media/, downloaded_pdfs/, logs/.
+- SSL toggles: CRAWLER_VERIFY_SSL, SEO_VERIFY_SSL.
+
+Benefits
+- No hard-coded secrets.
+- Easy migration between environments.
+- Offline-friendly defaults with optional SSL verification toggles.
+
+8. Functional Workflows
+8.1 Authentication Workflow
+User → Login → Session Creation → Middleware Validation → Dashboard Access
+
+8.2 PDF Crawling Workflow
+User → PDF Crawl Request
+     → CrawlRun Creation
+     → Website Crawling (same host)
+     → PDF Detection (onclick/watermark/direct)
+     → Download & Storage
+     → Metadata Persistence (DB + file hash/size)
+     → Live Status Update (cache + polling)
+
+8.3 SEO Crawling Workflow
+User → SEO Crawl Request
+     → WebsiteCrawlRun Creation
+     → HTML Crawling
+     → Content Extraction (Readability + cleanup)
+     → Elasticsearch Indexing
+     → Search & Click Tracking
+     → Ranking Score Updates
+
+9. Deployment Overview
+9.1 Deployment Prerequisites
+- Python runtime + virtual environment.
+- PostgreSQL service running.
+- Elasticsearch reachable (HTTPS supported).
+- IIS configured for wfastcgi and static/media delivery.
+
+9.2 IIS / wfastcgi Notes
+- IIS serves static files and media directly using StaticFileModule.
+- wfastcgi handles Django requests via FastCGI.
+- web.config defines Python path, WSGI handler, and allowed hosts.
+
+9.3 Static & File Handling
+- collectstatic outputs to staticfiles/ for IIS to serve.
+- Media and PDFs are served from filesystem paths, not through Django.
+
+10. Security & Logging
+10.1 Security Measures
+- CSRF protection enabled.
+- Secure/HttpOnly session cookies (production).
+- HTTPS + HSTS when DEBUG=False.
+- Session rotation and idle timeout enforcement.
+
+10.2 Logging Strategy
+- Authentication logs written to logs/auth.log.
+- Django errors written to logs/errors.log.
+- Crawler progress messages logged for operational visibility.
+
+11. Monitoring & Operations
+- Elasticsearch + Kibana (if available) provide:
+  - Index health and availability.
+  - Crawl metrics and search usage insights.
+  - Click activity and ranking behavior.
+- Django logs provide auditing and troubleshooting data.
+
+12. Technical Flow Summary (Brief)
+- Requests route through Django URLs to accounts/crawler/seo views.
+- Auth middleware enforces session security and timeouts.
+- PDF crawling executes synchronously with cached live status.
+- SEO crawling executes in a daemon thread and indexes into Elasticsearch.
+- Search hits Elasticsearch, ranking uses click totals + decay.
+- Click tracking updates ranking scores for improved relevance.
+
+13. Key Extensibility Notes
+- PDF crawler can be offloaded to a task queue (Celery/RQ) if needed.
+- SEO crawler thread model can be replaced by background workers.
+- Elasticsearch index settings/mappings are centralized in index_schemas.py.
+- Ranking logic is isolated in ranking.py for easy tuning.
